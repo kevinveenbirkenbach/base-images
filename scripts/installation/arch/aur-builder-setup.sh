@@ -9,6 +9,8 @@ set -euo pipefail
 # containers if desired.
 # ------------------------------------------------------------
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
 echo "[aur-builder-setup] Checking for pacman..."
 if ! command -v pacman >/dev/null 2>&1; then
   echo "[aur-builder-setup] pacman not found – this is not an Arch-based system. Skipping."
@@ -43,40 +45,9 @@ RUN_AS_AUR=(runuser -u aur_builder -- bash -c)
 echo "[aur-builder-setup] Ensuring yay is installed for aur_builder..."
 
 if ! "${RUN_AS_AUR[@]}" 'command -v yay >/dev/null 2>&1'; then
-  echo "[aur-builder-setup] yay not found – starting retry sequence for download..."
-
-  MAX_TIME=300
-  SLEEP_INTERVAL=20
-  ELAPSED=0
-
-  while true; do
-    if "${RUN_AS_AUR[@]}" '
-        set -euo pipefail
-        cd ~
-        rm -rf yay || true
-        git clone https://aur.archlinux.org/yay.git yay
-    '; then
-        echo "[aur-builder-setup] yay repository cloned successfully."
-        break
-    fi
-
-    echo "[aur-builder-setup] git clone failed (likely 504). Retrying in ${SLEEP_INTERVAL}s..."
-    sleep "${SLEEP_INTERVAL}"
-    ELAPSED=$((ELAPSED + SLEEP_INTERVAL))
-
-    if (( ELAPSED >= MAX_TIME )); then
-      echo "[aur-builder-setup] ERROR: Aborted after 5 minutes of retry attempts."
-      exit 1
-    fi
-  done
-
-  # Now build yay after successful clone
-  "${RUN_AS_AUR[@]}" '
-      set -euo pipefail
-      cd ~/yay
-      makepkg -si --noconfirm
-  '
-
+  echo "[aur-builder-setup] yay not found – building it from the AUR..."
+  YAY_BUILD="$(cat "${SCRIPT_DIR}/yay-build.sh")"
+  "${RUN_AS_AUR[@]}" "${YAY_BUILD}"
 else
   echo "[aur-builder-setup] yay already installed."
 fi

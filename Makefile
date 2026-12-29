@@ -1,4 +1,4 @@
-.PHONY: build check check-all test test-all test-host manifest publish ci \
+.PHONY: build check check-all test test-all test-host test-unit manifest publish ci \
 	lint lint-shell lint-docker lint-actions lint-markdown
 
 # Param DISTRO: which distribution to act on (default: debian)
@@ -44,6 +44,9 @@ test-host:
 		bash scripts/test/contract.sh base-$$distro:local || exit 1; \
 	done
 
+test-unit:
+	@for script in scripts/test/unit/*.sh; do bash $$script || exit 1; done
+
 # Prove DISTRO's published tags carry the declared platforms and agree with each other.
 # Param REPO: the published repository, e.g. ghcr.io/<owner>/base-debian
 REPO ?= ghcr.io/kevinveenbirkenbach/base-$(DISTRO)
@@ -55,17 +58,17 @@ manifest:
 publish:
 	@bash scripts/build/publish.sh
 
-ci: lint test-all
+ci: lint test-unit test-all
 
 lint: lint-shell lint-docker lint-actions lint-markdown
 
 lint-shell:
 	@if command -v shellcheck >/dev/null; then \
-		shellcheck -e SC1091 scripts/build/*.sh scripts/test/*.sh \
+		shellcheck -e SC1091 scripts/build/*.sh scripts/test/*.sh scripts/test/*/*.sh \
 			scripts/installation/*.sh scripts/installation/*/*.sh; \
 	else \
 		docker run --rm -v "$(CURDIR):/mnt" -w /mnt koalaman/shellcheck:stable \
-			-e SC1091 scripts/build/*.sh scripts/test/*.sh \
+			-e SC1091 scripts/build/*.sh scripts/test/*.sh scripts/test/*/*.sh \
 			scripts/installation/*.sh scripts/installation/*/*.sh; \
 	fi
 

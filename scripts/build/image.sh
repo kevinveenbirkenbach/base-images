@@ -78,8 +78,8 @@ done
 BASE_AMD64="$(resolve_base_image "${DISTRO}" amd64)"
 BASE_ARM64="$(resolve_base_image "${DISTRO}" arm64)"
 build_args=(
-	--build-arg "BASE_IMAGE_AMD64=${BASE_AMD64}"
-	--build-arg "BASE_IMAGE_ARM64=${BASE_ARM64}"
+	--build-arg "BASE_IMAGE_AMD64=${BASE_AMD64%@*}"
+	--build-arg "BASE_IMAGE_ARM64=${BASE_ARM64%@*}"
 )
 ((NO_CACHE == 1)) && build_args+=(--no-cache)
 PLATFORMS="$(resolve_platforms "${DISTRO}")"
@@ -97,6 +97,27 @@ if ! docker buildx inspect "${BUILDER}" >/dev/null 2>&1; then
 fi
 build_args+=(--builder "${BUILDER}")
 
+digest_of_base() {
+	local ref="$1" digest
+	digest="$(docker buildx imagetools inspect "${ref}" --format '{{.Manifest.Digest}}')"
+	if [[ ! "${digest}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+		echo "ERROR: the registry names no digest for '${ref}', got '${digest}'" >&2
+		return 1
+	fi
+	echo "${digest#sha256:}"
+}
+
+DIGEST_AMD64="$(digest_of_base "${BASE_AMD64}")"
+if [[ "${BASE_ARM64}" == "${BASE_AMD64}" ]]; then
+	DIGEST_ARM64="${DIGEST_AMD64}"
+else
+	DIGEST_ARM64="$(digest_of_base "${BASE_ARM64}")"
+fi
+build_args+=(
+	--build-arg "BASE_DIGEST_AMD64=${DIGEST_AMD64}"
+	--build-arg "BASE_DIGEST_ARM64=${DIGEST_ARM64}"
+)
+
 exit_no_version() {
 	echo "[build] ❌ $1 declares a release but its image reports '$2', not a dotted number." >&2
 	echo "[build]    Either the upstream base changed, or $1 rolls and belongs in is_rolling()." >&2
@@ -105,8 +126,8 @@ exit_no_version() {
 
 echo "------------------------------------------------------------"
 echo "[build] distro    = ${DISTRO}"
-echo "[build] amd64     = ${BASE_AMD64}"
-echo "[build] arm64     = ${BASE_ARM64}"
+echo "[build] amd64     = ${BASE_AMD64%@*}@sha256:${DIGEST_AMD64}"
+echo "[build] arm64     = ${BASE_ARM64%@*}@sha256:${DIGEST_ARM64}"
 echo "[build] platforms = ${PLATFORMS}"
 echo "[build] mode      = ${MODE}"
 echo "------------------------------------------------------------"
