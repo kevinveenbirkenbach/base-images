@@ -8,14 +8,14 @@ for tool in go jq; do
 	}
 done
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SANDBOX="$(mktemp -d)"
 trap 'rm -rf "${SANDBOX}"' EXIT
 
 cp -R "${REPO_ROOT}/scripts/installation" "${SANDBOX}/installation"
 mkdir "${SANDBOX}/bin"
 for stub in git makepkg runuser; do
-	install -m 0755 "${REPO_ROOT}/scripts/test/stubs/${stub}.sh" "${SANDBOX}/bin/${stub}"
+	install -m 0755 "${REPO_ROOT}/tests/stubs/${stub}.sh" "${SANDBOX}/bin/${stub}"
 done
 ln -s "$(type -P true)" "${SANDBOX}/bin/pacman"
 ln -s "$(type -P true)" "${SANDBOX}/bin/sudo"

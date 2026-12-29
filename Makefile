@@ -45,7 +45,8 @@ test-host:
 	done
 
 test-unit:
-	@for script in scripts/test/unit/*.sh; do bash $$script || exit 1; done
+	@for script in tests/unit/*.sh; do bash $$script || exit 1; done
+	@PYTHONPATH=scripts python3 -m unittest discover -s tests/unit -t .
 
 # Prove DISTRO's published tags carry the declared platforms and agree with each other.
 # Param REPO: the published repository, e.g. ghcr.io/<owner>/base-debian
@@ -64,11 +65,11 @@ lint: lint-shell lint-docker lint-actions lint-markdown
 
 lint-shell:
 	@if command -v shellcheck >/dev/null; then \
-		shellcheck -e SC1091 scripts/build/*.sh scripts/test/*.sh scripts/test/*/*.sh \
+		shellcheck -e SC1091 scripts/build/*.sh scripts/test/*.sh tests/*/*.sh \
 			scripts/installation/*.sh scripts/installation/*/*.sh; \
 	else \
 		docker run --rm -v "$(CURDIR):/mnt" -w /mnt koalaman/shellcheck:stable \
-			-e SC1091 scripts/build/*.sh scripts/test/*.sh scripts/test/*/*.sh \
+			-e SC1091 scripts/build/*.sh scripts/test/*.sh tests/*/*.sh \
 			scripts/installation/*.sh scripts/installation/*/*.sh; \
 	fi
 

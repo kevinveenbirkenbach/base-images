@@ -57,12 +57,12 @@ Every upstream except Arch is pinned to one major, so a new upstream major can
 no longer break the builds of a consumer unannounced. Minor and patch updates
 arrive through the daily rebuild. [new-major.sh](scripts/build/new-major.sh)
 checks the registries daily at 00:30 UTC through
-[cron-new-major.yml](.github/workflows/cron-new-major.yml) and opens one pull
+[cron-new-major.yml](.github/workflows/cron-new-major.yml), opens one pull
 request per distribution whose next major exists upstream, raising the pin in
-[distros.sh](scripts/build/distros.sh). A human merges it. A pull request opened
-with the workflow token does not start CI by itself: close and reopen it, and
-merge only once the contract tests are green. Run `bash scripts/build/new-major.sh`
-to see the verdict without opening anything.
+[distros.sh](scripts/build/distros.sh), and starts its tests. Once they are
+green it [merges itself](#updates-merge-themselves). A major that `HELD_BACK`
+in the same file names gets no pull request and waits for a person. Run
+`bash scripts/build/new-major.sh` to see the verdict without opening anything.
 
 [image.sh](scripts/build/image.sh) asks the registry for the digest behind each
 upstream tag once per run and builds on exactly that digest, which the log
@@ -98,15 +98,20 @@ multi-platform build.
 
 Every test of an image runs the built image rather than reading a declaration,
 because a dependency script that still names a package proves nothing about an
-upstream that stopped shipping it. The tests in `scripts/test/unit` run the scripts against stand-ins for
-`docker`, `git` and `makepkg`. They need `go` and `jq`, but no image.
+upstream that stopped shipping it. The tests in `tests/unit` run the scripts
+against stand-ins for `docker`, `git`, `makepkg`, `gh` and `curl`. They need
+`go`, `jq` and Python with its YAML reader (`python3-yaml`), but no image and no
+network.
 
 | Test | What it catches |
 | --- | --- |
 | [contract.sh](scripts/test/contract.sh) | a consumer's toolchain missing or broken: `git`, `curl`, `gpg`, `rsync`, a compiler, `python3` **with** a working `venv` and `pip`, and a trust store TLS actually succeeds through |
 | [manifest.sh](scripts/test/manifest.sh) | a published tag carrying fewer platforms than the distribution declares |
-| [unit/image.sh](scripts/test/unit/image.sh) | a build on an upstream without a digest, or a release probe and a push on two different bases |
-| [unit/aur-builder.sh](scripts/test/unit/aur-builder.sh) | `yay` built with a vulnerable module, or its build tree left in the Arch image |
+| [unit/image.sh](tests/unit/image.sh) | a build on an upstream without a digest, or a release probe and a push on two different bases |
+| [unit/test_verdict.py](tests/unit/test_verdict.py) | an update that merges itself although one reason speaks against it |
+| [unit/test_workflows.py](tests/unit/test_workflows.py) | a run that publishes from another branch than `main`, a test of an update with rights or secrets, or a check that no update waits for |
+| [unit/test_new_major.py](tests/unit/test_new_major.py) | a new major without its tests, or one that a person holds back |
+| [unit/aur-builder.sh](tests/unit/aur-builder.sh) | `yay` built with a vulnerable module, or its build tree left in the Arch image |
 
 The contract runs per distribution **and** per platform in
 [call-test.yml](.github/workflows/call-test.yml), so an arm64 leg that builds
@@ -116,6 +121,64 @@ Lint covers shell (shellcheck), the Dockerfile (hadolint), the workflows
 (actionlint) and this file (markdownlint); `make lint` runs whichever of them is
 installed locally and names the ones that are not.
 
+## Updates merge themselves
+
+An update of an action by Dependabot and a new major of a distribution go into
+`main` without a click once they are green. Four actions wait for a person, see
+[below](#updates-that-wait-for-a-person).
+[cron-updates.yml](.github/workflows/cron-updates.yml) looks at them every 15
+minutes and does one thing at a time: it merges one update, starts the tests
+that `main` lacks, takes an update back, or waits. Its log names every reason
+why a pull request stays open.
+
+[verdict.py](scripts/updates/verdict.py) decides. A pull request stays open
+until all of this is true:
+
+| Question | What has to be true |
+| --- | --- |
+| Who made it? | Dependabot or the new-major job opened it from a branch of this repository, every commit is theirs, and GitHub verified each signature |
+| What does it change? | only version pins, and each one goes up |
+| Is it the original? | the tag in the original repository names the pinned commit |
+| Is it known to be bad? | the [OSV database](https://osv.dev) has no report for the new version or its commit |
+| Does it work? | every check named in [checks.json](scripts/updates/checks.json) is green on exactly the commit that is merged; a new major needs those of `ci.yml` alone |
+| Does it still fit `main`? | `main` did not change the same workflow file since; Dependabot brings the update up to date with its daily run |
+| Does `main` work? | the newest runs of CI and Security on `main` are green |
+
+A question that GitHub or OSV does not answer counts as a no, and the next look
+asks again. OSV keeps no reports about images of distributions, so a new major
+rests on its name, its tests on every platform, and the runs on `main` after it.
+
+When `main` is red after an update and never was green with it, a pull request
+takes it back. Nothing merges itself until `main` is green again. A person merges
+that pull request, or closes it when the cause lies elsewhere; it is opened only
+once. An update that was taken back never merges itself a second time.
+
+The tests of an update only read, so the findings of a scan come into the
+repository with the run on `main`.
+
+GitHub has to allow the two kinds of pull requests that the workflows open:
+*Settings*, *Actions*, *General*, *Allow GitHub Actions to create and approve pull
+requests*. Without it no pull request for a new major and none that takes an
+update back appears, and the job that wanted to open it is red.
+
+### Updates that wait for a person
+
+`HELD` in [verdict.py](scripts/updates/verdict.py) names the actions that run in
+a job with the right to write to this repository or to publish images. A
+hijacked release of one of them would get that right, so a person reads the
+update and merges it. A unit test compares the list with the workflows. Jobs that
+may only report the findings of a scan do not count.
+
+### Holding updates
+
+- **Hold one update:** turn its pull request into a draft.
+- **Hold a new major:** name it in `HELD_BACK` in [distros.sh](scripts/build/distros.sh),
+  and close its pull request when it is already open.
+- **Hold everything:** disable the workflow *Updates* under *Actions*.
+
+A job with another name needs its new name in `checks.json`; a unit test compares
+both.
+
 ## Publishing
 
 [.github/workflows/ci.yml](.github/workflows/ci.yml) is the single entry point.
@@ -123,7 +186,8 @@ It runs the lint and the contract tests first, and **publishes only once both
 are green**: a published tag is what every consumer pulls, and an image that
 failed its contract would break them at build time rather than here.
 
-A pull request stops after lint and test. A push to `main` publishes `latest`
+A pull request stops after lint and test, and so does a run that somebody starts
+on another branch than `main`. A push to `main` publishes `latest`
 and the release tags, then asserts through
 [manifest.sh](scripts/test/manifest.sh) that `latest` carries every declared
 platform and every release prefix points at the same image.

@@ -23,9 +23,9 @@ jobs:
           shellcheck -e SC1091 \
             scripts/build/*.sh \
             scripts/test/*.sh \
-            scripts/test/*/*.sh \
             scripts/installation/*.sh \
-            scripts/installation/*/*.sh
+            scripts/installation/*/*.sh \
+            tests/*/*.sh
 
   dockerfile:
     name: "🐳 Dockerfile"

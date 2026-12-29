@@ -1,0 +1,111 @@
+name: "🔀 Updates"
+run-name: "${{ github.event_name == 'schedule' && '⏰ ' || '' }}🔀 Updates"
+
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: updates-${{ github.repository }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  decide:
+    name: "🔎 Decide"
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+      pull-requests: read
+      statuses: read
+    outputs:
+      action: ${{ steps.decide.outputs.action }}
+      main: ${{ steps.decide.outputs.main }}
+      pulls: ${{ steps.decide.outputs.pulls }}
+      workflows: ${{ steps.decide.outputs.workflows }}
+    steps:
+      - name: "⬇️ Checkout"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: "🔎 Judge main and every open update"
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONPATH: scripts
+        run: python3 -m updates.decide >> "${GITHUB_OUTPUT}"
+
+  merge:
+    name: "🔀 Merge"
+    needs: decide
+    if: ${{ needs.decide.outputs.action == 'merge' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      contents: write
+    steps:
+      - name: "⬇️ Checkout"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: "🔀 Merge at the tested commit and test main"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MAIN: ${{ needs.decide.outputs.main }}
+          PULLS: ${{ needs.decide.outputs.pulls }}
+          PYTHONPATH: scripts
+        run: python3 -m updates.merge
+
+  start:
+    name: "🧪 Test main"
+    needs: decide
+    if: ${{ needs.decide.outputs.action == 'start' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: "⬇️ Checkout"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: "🧪 Start the tests that main lacks"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONPATH: scripts
+          WORKFLOWS: ${{ needs.decide.outputs.workflows }}
+        run: python3 -m updates.act start
+
+  take-back:
+    name: "↩️ Take back"
+    needs: decide
+    if: ${{ needs.decide.outputs.action == 'take-back' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      contents: write
+      pull-requests: write
+    steps:
+      - name: "⬇️ Checkout"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: "↩️ Open a pull request that takes the update back"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PULLS: ${{ needs.decide.outputs.pulls }}
+          PYTHONPATH: scripts
+        run: python3 -m updates.act take-back
