@@ -304,7 +304,7 @@ class TestMerging(unittest.TestCase):
         answers[f"git/matching-refs/heads/take-back/{update['pull']['head']}"] = []
         answers[f"git/commits/{MERGED}"] = {"parents": [{"sha": "before"}]}
         answers["git/commits/before"] = {"tree": {"sha": "tree"}}
-        started = f"actions/runs?event=workflow_dispatch&branch=take-back/{update['pull']['head']}"
+        started = f"actions/workflows/ci.yml/runs?event=workflow_dispatch&branch=take-back/{update['pull']['head']}"
         answers[started] = {"total_count": 0}
         taken = self.passed_on(answers)
         self.assertEqual((taken[-1][0], taken[-1][1]["head"]), ("pulls", f"take-back/{update['pull']['head']}"))

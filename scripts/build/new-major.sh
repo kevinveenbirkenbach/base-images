@@ -94,7 +94,7 @@ open_pr() {
 		return 0
 	fi
 
-	runs="$(api "actions/runs?event=workflow_dispatch&branch=${branch}" --jq .total_count)"
+	runs="$(api "actions/workflows/ci.yml/runs?event=workflow_dispatch&branch=${branch}" --jq .total_count)"
 	if ((runs == 0)); then
 		api actions/workflows/ci.yml/dispatches --method POST -f "ref=${branch}" --silent
 		echo "[new-major] started the tests of ${branch}."

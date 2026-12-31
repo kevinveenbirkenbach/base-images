@@ -43,7 +43,7 @@ class TestTakeBack(Case):
             f"POST {R}/git/refs": {},
             f"POST {R}/git/commits": {"sha": "taken-back"},
             f"PATCH {R}/git/refs/heads/{self.BRANCH}": {},
-            f"GET {R}/actions/runs?event=workflow_dispatch&branch={self.BRANCH}": {"total_count": 0},
+            f"GET {R}/actions/workflows/ci.yml/runs?event=workflow_dispatch&branch={self.BRANCH}": {"total_count": 0},
             f"POST {R}/pulls": {"number": 18},
         }
 
@@ -67,7 +67,7 @@ class TestTakeBack(Case):
                 self.assertEqual([path for _, path, _ in sent], expected)
 
     def test_its_tests_start_once_although_github_refuses_the_pull_request(self):
-        tested = f"GET {R}/actions/runs?event=workflow_dispatch&branch={self.BRANCH}"
+        tested = f"GET {R}/actions/workflows/ci.yml/runs?event=workflow_dispatch&branch={self.BRANCH}"
         sent = self.act("take-back", {**self.answers(), tested: {"total_count": 1}}, PULLS="15")
         self.assertNotIn("actions/workflows/ci.yml/dispatches", [path for _, path, _ in sent])
         self.assertEqual(sent[-1][1], "pulls")

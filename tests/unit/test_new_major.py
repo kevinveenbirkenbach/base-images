@@ -15,7 +15,7 @@ HUB = "https://hub.docker.com/v2/repositories/library"
 DEBIAN = f"{HUB}/debian/tags/14-slim"
 BRANCH = "bump/debian-14-slim"
 PULLS = f"GET {R}/pulls?state=all&head=someone:{BRANCH}"
-RUNS = f"GET {R}/actions/runs?event=workflow_dispatch&branch={BRANCH}"
+RUNS = f"GET {R}/actions/workflows/ci.yml/runs?event=workflow_dispatch&branch={BRANCH}"
 TESTED = ("POST", "actions/workflows/ci.yml/dispatches", {"ref": BRANCH})
 
 

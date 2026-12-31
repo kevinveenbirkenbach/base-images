@@ -48,7 +48,7 @@ def take_back(world, number):
         message = f"{title}\n\nMain was red with #{number}."
         commit = world.send("POST", "git/commits", {"message": message, "tree": tree, "parents": [before, merged]})
         world.send("PATCH", f"git/{ref}", {"sha": commit["sha"], "force": False})
-    if not world.get(f"actions/runs?event=workflow_dispatch&branch={branch}")["total_count"]:
+    if not world.get(f"actions/workflows/ci.yml/runs?event=workflow_dispatch&branch={branch}")["total_count"]:
         start(world, ("ci.yml",), branch)
     opened = world.send(
         "POST",
