@@ -29,12 +29,20 @@ jobs:
     name: "🧪"
     uses: ./.github/workflows/call-test.yml
 
-  # Nothing reaches the registry before both gates are green: a published tag
-  # is what every consumer pulls, and an image that failed its contract would
-  # break them at build time rather than here.
+  quality:
+    name: "💎 Quality"
+    if: ${{ github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && !endsWith(github.event.pull_request.user.login, '[bot]')) }}
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    uses: infinito-nexus/quality/.github/workflows/quality.yml@2d8cacb26ad04bd178b329af80411e6ab674da12  # v1.11.0
+    with:
+      base-ref: ${{ github.event_name == 'schedule' && github.sha || '' }}
+
   publish:
     name: "🚀"
-    needs: [lint, test]
+    needs: [lint, test, quality]
     if: ${{ github.ref == 'refs/heads/main' }}
     permissions:
       contents: read

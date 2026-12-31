@@ -1,13 +1,7 @@
 #!/usr/bin/env bash
-# Publish every distribution's base image, each as one multi-platform tag.
-#
-# Each distribution is published as `latest` plus, unless it rolls, the major
-# release read out of the built image.
-#
-# Env:
-#   OWNER      registry namespace (required)
-#   REGISTRY   default: ghcr.io
-#   DISTROS    default: arch debian ubuntu fedora centos
+# Param OWNER: the namespace in the registry
+# Param REGISTRY: ghcr.io without it
+# Param DISTROS: the distributions separated by blanks, all five without it
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

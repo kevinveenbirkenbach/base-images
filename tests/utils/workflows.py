@@ -218,7 +218,8 @@ def jobs(name, github, caller=None, red=""):
         red: the key of a job that fails.
 
     Yields:
-        Every Job of it and of the workflows it calls.
+        Every Job of it and of the workflows it calls. A call of another
+        repository, whose jobs stand in no file here, is one Job.
     """
     workflow = load(name)
     given = caller.rights if caller else everything()
@@ -233,7 +234,7 @@ def jobs(name, github, caller=None, red=""):
         for leg in legs(job):
             title = before(caller) + shown(job["name"], {**context, "matrix": leg})
             found = Job(title, ran[key], allowed, inputs_of(job, caller), tuple(job.get("steps", ())))
-            if "uses" in job and ran[key]:
+            if job.get("uses", "").startswith("./") and ran[key]:
                 yield from jobs(Path(job["uses"]).name, github, found)
             else:
                 yield found

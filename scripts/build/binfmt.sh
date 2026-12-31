@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Usage:
-#   binfmt.sh linux/amd64,linux/arm64
-#   binfmt.sh linux/arm64
+# Param $1: the platforms separated by commas, such as linux/amd64,linux/arm64
+# Param BINFMT_PROBE_IMAGE: the image that proves a platform runs, alpine:3 without it
 set -euo pipefail
 
 PLATFORMS="${1:?usage: binfmt.sh <platform[,platform...]>}"

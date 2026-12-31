@@ -8,12 +8,14 @@ for tool in go jq; do
 	}
 done
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 SANDBOX="$(mktemp -d)"
 trap 'rm -rf "${SANDBOX}"' EXIT
 
 cp -R "${REPO_ROOT}/scripts/installation" "${SANDBOX}/installation"
-mkdir "${SANDBOX}/bin"
+mkdir "${SANDBOX}/bin" "${SANDBOX}/host"
+ln -s "$(type -P true)" "${SANDBOX}/host/yay"
+PATH="${SANDBOX}/host:${PATH}"
 for stub in git makepkg runuser; do
 	install -m 0755 "${REPO_ROOT}/tests/stubs/${stub}.sh" "${SANDBOX}/bin/${stub}"
 done
@@ -26,6 +28,10 @@ if ((EUID == 0)); then
 	chown -R 65534:65534 "${SANDBOX}"
 fi
 chmod -R u+rwX "${SANDBOX}"
+for needed in awk bash cat chmod cp dirname getent go id mkdir mktemp rm sed sort touch; do
+	found="$("${unprivileged[@]}" bash -c "type -P ${needed}")"
+	ln -s "${found}" "${SANDBOX}/bin/${needed}"
+done
 
 passed=0
 failed=0
@@ -37,7 +43,7 @@ run_setup() {
 	"${unprivileged[@]}" mkdir -p "${home}/.config/go/telemetry" "${installed}"
 	echo off >"${home}/.config/go/telemetry/mode"
 	code=0
-	"${unprivileged[@]}" env PATH="${SANDBOX}/bin:${PATH}" BUILD_HOME="${home}" INSTALLED="${installed}" \
+	"${unprivileged[@]}" env PATH="${SANDBOX}/bin" BUILD_HOME="${home}" INSTALLED="${installed}" \
 		REQUIRED_VERSION="${required}" BUILD_FAILS="${build_fails}" \
 		bash "${SANDBOX}/installation/arch/aur-builder-setup.sh" >"${SANDBOX}/${name}/log" 2>&1 || code=$?
 }

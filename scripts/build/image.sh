@@ -1,26 +1,12 @@
 #!/usr/bin/env bash
-# Build one distribution's base image for every platform it declares.
-#
-# Usage:
-#   image.sh --distro debian [--load | --publish --registry R --owner O]
-#
-# Options:
-#   --distro <id>     arch | debian | ubuntu | fedora | centos (required)
-#   --load            build a single-platform image into the local docker
-#                     daemon, because a manifest list cannot be loaded there
-#   --platform <p>    with --load: which platform to build (default: the host's)
-#   LOAD_TAG          env; overrides the tag --load writes (default base-<distro>:local)
-#   --publish         push every declared platform, tagged `latest` and, unless
-#                     the distribution rolls, every prefix of the release inside
-#                     the image plus `<release>.<unix-timestamp>`; skipped when
-#                     the package set equals the published one
-#   --registry <r>    registry for --publish (default: ghcr.io)
-#   --owner <o>       registry namespace for --publish
-#   --no-cache        build without the layer cache
-#
-# Without --load and --publish the build runs and is discarded, which is what
-# CI wants for a pull request: it proves every platform still builds without
-# publishing anything.
+# Param --distro: arch, debian, ubuntu, fedora or centos
+# Param --load: build for one platform into the local docker daemon
+# Param --platform: the platform of --load, the one of the host without it
+# Param LOAD_TAG: the tag of --load, base-<distro>:local without it
+# Param --publish: push every declared platform, unless the published image is the same
+# Param --registry: where --publish pushes to, ghcr.io without it
+# Param --owner: the namespace --publish pushes to
+# Param --no-cache: build without the layer cache
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -84,15 +70,15 @@ build_args=(
 ((NO_CACHE == 1)) && build_args+=(--no-cache)
 PLATFORMS="$(resolve_platforms "${DISTRO}")"
 
-bash "${SCRIPT_DIR}/binfmt.sh" "${ONE_PLATFORM:-${PLATFORMS}}"
+if [[ -n "${ONE_PLATFORM}" ]]; then
+	bash "${SCRIPT_DIR}/binfmt.sh" "${ONE_PLATFORM}"
+else
+	bash "${SCRIPT_DIR}/binfmt.sh" "${PLATFORMS}"
+fi
 
-# The default `docker` driver cannot build a manifest list; only a
-# docker-container builder can. CI installs one through setup-buildx-action,
-# and a workstation gets the same one here rather than an error telling the
-# operator to read a docs page.
 BUILDER="${BUILDX_BUILDER:-base-images}"
 if ! docker buildx inspect "${BUILDER}" >/dev/null 2>&1; then
-	echo "[build] creating buildx builder '${BUILDER}' (docker-container driver)"
+	echo "[build] creating buildx builder '${BUILDER}', the default one builds no manifest list"
 	docker buildx create --name "${BUILDER}" --driver docker-container >/dev/null
 fi
 build_args+=(--builder "${BUILDER}")
@@ -139,9 +125,6 @@ publish)
 	tag_base="${REGISTRY}/${OWNER}/base-${DISTRO}"
 	tags=(-t "${tag_base}:latest")
 
-	# The release lives inside the image, so it cannot be a tag until something
-	# has been built. The host platform is loaded first and read; the
-	# multi-platform push that follows reuses those layers from the cache.
 	if ! is_rolling "${DISTRO}"; then
 		docker buildx build \
 			-t "base-${DISTRO}:version-probe" \
@@ -156,10 +139,10 @@ publish)
 		[[ "${version}" =~ ^[0-9]+(\.[0-9]+)*$ ]] ||
 			exit_no_version "${DISTRO}" "${version}"
 
-		package_set="$(package_set_cmd "${DISTRO}")"
-		built_set="$(docker run --rm "base-${DISTRO}:version-probe" bash -lc "${package_set}" | sha256sum)"
-		published_set="$(docker run --rm --pull always "${tag_base}:latest" bash -lc "${package_set}" 2>/dev/null | sha256sum || true)"
-		if [[ "${built_set}" == "${published_set}" ]] &&
+		content="$(content_cmd "${DISTRO}")"
+		built="$(docker run --rm "base-${DISTRO}:version-probe" bash -lc "${content}" | sha256sum)"
+		if published="$(docker run --rm --pull always "${tag_base}:latest" bash -lc "${content}" 2>/dev/null | sha256sum)" &&
+			[[ "${built}" == "${published}" ]] &&
 			docker buildx imagetools inspect "${tag_base}:${version}" >/dev/null 2>&1; then
 			echo "[build] ${DISTRO} unchanged since the published ${version}, nothing to push."
 			exit 0
@@ -183,7 +166,6 @@ publish)
 		"${REPO_ROOT}"
 	;;
 load)
-	# One platform per load: a manifest list has no place in the local daemon.
 	platform_args=()
 	[[ -n "${ONE_PLATFORM}" ]] && platform_args+=(--platform "${ONE_PLATFORM}")
 

@@ -5,11 +5,15 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 echo "[arch/dependencies] Installing Arch build dependencies..."
 
-if pacman --sync --help 2>&1 | grep -q -- '--disable-sandbox' &&
+if [[ "$(pacman --sync --help 2>&1)" == *--disable-sandbox* ]] &&
   ! grep -q '^DisableSandbox' /etc/pacman.conf; then
   echo "[arch/dependencies] Disabling the pacman download sandbox for this build."
   sed -i '/^\[options\]/a DisableSandbox' /etc/pacman.conf
 fi
+
+echo "[arch/dependencies] Leaving out captree, nothing that builds on this image uses it."
+printf '\n[options]\nNoExtract = usr/bin/captree\n' >>/etc/pacman.conf
+rm -f /usr/bin/captree
 
 pacman -Syu --noconfirm
 
@@ -32,7 +36,6 @@ pacman -S --noconfirm --needed \
 
 pacman -Scc --noconfirm
 
-# Always run AUR builder setup for Arch
 AUR_SETUP="${SCRIPT_DIR}/aur-builder-setup.sh"
 
 if [[ ! -x "${AUR_SETUP}" ]]; then

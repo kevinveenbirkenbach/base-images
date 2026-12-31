@@ -1,18 +1,6 @@
 #!/usr/bin/env bash
-# Prove a distribution's published tags are what they promise.
-#
-# Two failures this catches, neither visible in a green build:
-#
-#   * `latest` carrying fewer platforms than the distribution declares, which
-#     nobody notices until a consumer on the missing platform pulls it;
-#   * `latest` and a release-prefix tag (13, 13.2) drifting apart, so a consumer
-#     that pinned one quietly stops receiving what `latest` gets.
-#
-# Usage:
-#   manifest.sh <distro> <repository-ref-without-tag>
-#
-# Example:
-#   manifest.sh debian ghcr.io/kevinveenbirkenbach/base-debian
+# Param $1: the distribution, such as debian
+# Param $2: the repository without a tag, such as ghcr.io/kevinveenbirkenbach/base-debian
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
