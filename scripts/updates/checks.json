@@ -1,0 +1,29 @@
+{
+  "ci.yml": {
+    "🧹 / 🐚 Shell": "success",
+    "🧹 / 🐳 Dockerfile": "success",
+    "🧹 / ⚙️ Workflows": "success",
+    "🧹 / 📝 Markdown": "success",
+    "🧪 / 🧪 Scripts": "success",
+    "🧪 / 🧪 arch linux/amd64": "success",
+    "🧪 / 🧪 arch linux/arm64": "success",
+    "🧪 / 🧪 debian linux/amd64": "success",
+    "🧪 / 🧪 debian linux/arm64": "success",
+    "🧪 / 🧪 ubuntu linux/amd64": "success",
+    "🧪 / 🧪 ubuntu linux/arm64": "success",
+    "🧪 / 🧪 fedora linux/amd64": "success",
+    "🧪 / 🧪 fedora linux/arm64": "success",
+    "🧪 / 🧪 centos linux/amd64": "success",
+    "🧪 / 🧪 centos linux/arm64": "success",
+    "🚀": "skipped"
+  },
+  "security.yml": {
+    "🔐 / 🔐 Scan arch": "success",
+    "🔐 / 🔐 Scan debian": "success",
+    "🔐 / 🔐 Scan ubuntu": "success",
+    "🔐 / 🔐 Scan fedora": "success",
+    "🔐 / 🔐 Scan centos": "success",
+    "🔐 / 🛡️ Supply chain": "success",
+    "⬆️ Findings": "skipped"
+  }
+}

@@ -20,6 +20,11 @@ set -euo pipefail
 : "${BASE_IMAGE_UBUNTU:=ubuntu:26.04}"
 : "${BASE_IMAGE_FEDORA:=fedora:44}"
 : "${BASE_IMAGE_CENTOS:=quay.io/centos/centos:stream10}"
+# Param HELD_BACK: new majors that wait for a person, separated by blanks; without
+# it the list of this repository counts, fedora:45 until OpenZFS ships fc45
+if [[ -z "${HELD_BACK:-}" ]]; then
+	HELD_BACK="fedora:45"
+fi
 
 pin_var_of() {
 	local distro="$1"
@@ -61,6 +66,11 @@ next_major_image() {
 		exit 1
 		;;
 	esac
+}
+
+# Param $1: the reference of a new major
+held_back() {
+	[[ " ${HELD_BACK} " == *" $1 "* ]]
 }
 
 resolve_base_image() {

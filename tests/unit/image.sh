@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SANDBOX="$(mktemp -d)"
 trap 'rm -rf "${SANDBOX}"' EXIT
 
 mkdir "${SANDBOX}/bin"
-install -m 0755 "${REPO_ROOT}/scripts/test/stubs/docker.sh" "${SANDBOX}/bin/docker"
+install -m 0755 "${REPO_ROOT}/tests/stubs/docker.sh" "${SANDBOX}/bin/docker"
 
 debian=debian:1-slim
 passed=0
