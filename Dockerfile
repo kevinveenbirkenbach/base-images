@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1
 # check=skip=InvalidDefaultArgInFrom
 
 # The bases carry no default on purpose: a default would build one

@@ -1,16 +1,6 @@
 #!/usr/bin/env bash
-# Report every distribution whose upstream published the major above the pin in
-# distros.sh, and optionally open one pull request per distribution that raises
-# the pin and starts its tests.
-#
-# Usage:
-#   new-major.sh [--open-pr]
-#
-# --open-pr needs a clean checkout of main and GITHUB_REPOSITORY as OWNER/NAME;
-# `gh` needs the right to write contents and pull requests and to start workflows.
-#
-# Exit: 0 when the check ran, whether or not a new major exists; 2 when a
-# registry answered something other than "tag exists" or "tag does not exist".
+# Param --open-pr: raise the pin in one pull request per new major, from a clean checkout of main
+# Param GITHUB_REPOSITORY: with --open-pr, the repository as OWNER/NAME
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

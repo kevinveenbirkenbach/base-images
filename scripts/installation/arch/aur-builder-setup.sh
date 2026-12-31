@@ -1,14 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# ------------------------------------------------------------
-# aur-builder-setup.sh
-#
-# Setup helper for an 'aur_builder' user and yay on Arch-based
-# systems. Intended for host usage and can also be used in
-# containers if desired.
-# ------------------------------------------------------------
-
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 echo "[aur-builder-setup] Checking for pacman..."
@@ -17,7 +9,7 @@ if ! command -v pacman >/dev/null 2>&1; then
   exit 0
 fi
 
-if [[ "${EUID:-0}" -ne 0 ]]; then
+if [[ "${EUID}" -ne 0 ]]; then
   ROOT_CMD="sudo"
 else
   ROOT_CMD=""

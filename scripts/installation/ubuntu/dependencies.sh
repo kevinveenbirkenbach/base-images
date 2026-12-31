@@ -1,29 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
 echo "[ubuntu/dependencies] Installing Ubuntu build dependencies..."
 
-apt-get update
-DEBIAN_FRONTEND=noninteractive apt-get dist-upgrade -y --no-install-recommends
-DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-  build-essential \
-  debhelper \
-  dpkg-dev \
-  git \
-  gnupg \
-  tzdata \
-  lsb-release \
-  rsync \
-  bash \
-  curl \
-  make \
-  python3 \
-  python3-venv \
-  python3-pip \
-  ca-certificates \
-  xz-utils
+bash "${SCRIPT_DIR}/../apt.sh" tzdata lsb-release make
 
-apt-get clean
-rm -rf /var/lib/apt/lists/*
+echo "[ubuntu/dependencies] Leaving out pebble, nothing that builds on this image uses it."
+rm -f /usr/bin/pebble
 
 echo "[ubuntu/dependencies] Done."

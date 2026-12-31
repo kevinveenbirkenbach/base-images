@@ -3,7 +3,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# shellcheck disable=SC1091
+# shellcheck source=scripts/installation/os_resolver.sh
 source "${SCRIPT_DIR}/os_resolver.sh"
 
 OS_ID="$(osr_get_os_id)"

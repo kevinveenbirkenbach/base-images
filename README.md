@@ -22,9 +22,11 @@ whoever pinned the major, the minor, or follows `latest`. The release comes out
 of the built image, not from a list maintained here that could drift from what
 the image actually is.
 
-A build whose installed packages equal those of the published `latest`, with
-its release tag already out, pushes nothing: a new timestamp tag would make
-every pin bump for no change.
+A build whose installed packages and installation scripts equal those of the
+published `latest`, with its release tag already out, pushes nothing: a new
+timestamp tag would make every pin bump for no change. The digests of the two
+images cannot tell this, because the times in the layers change them with every
+build.
 
 A rolling distribution publishes `latest` alone: Arch carries a snapshot stamp
 where the others carry a release, and a tag built from it would change on every
@@ -36,7 +38,18 @@ The distribution, upgraded to the newest package its repositories carry at build
 time, plus the build dependencies every consumer needs before it can install
 anything of its own: a compiler toolchain, `git`, `curl`,
 `ca-certificates`, `python3` with `venv` and `pip`, and the distribution's own
-packaging tools. Nothing else — a consumer installs what it needs on top.
+packaging tools. Nothing else: a consumer installs what it needs on top.
+
+The CentOS image names its CA bundle in `/etc/nix/nix.conf` too, so that a Nix a
+consumer installs finds it without the variables of a login shell.
+
+Two programs of the upstream images are left out, because nothing here uses
+them. Whoever needs one installs it on top:
+
+| Distribution | Left out | What is missing without it | How to get it back |
+| --- | --- | --- | --- |
+| arch | `/usr/bin/captree` | the view of a process tree with its capabilities; `capsh`, `getcap`, `getpcaps` and `setcap` stay | remove its `NoExtract` line from `/etc/pacman.conf`, then `pacman -S libcap` |
+| ubuntu | `/usr/bin/pebble` | the service manager that Canonical's images start with `pebble enter` | copy it from `ubuntu:26.04` |
 
 ## Distributions and platforms
 
@@ -60,9 +73,11 @@ checks the registries daily at 00:30 UTC through
 [cron-new-major.yml](.github/workflows/cron-new-major.yml), opens one pull
 request per distribution whose next major exists upstream, raising the pin in
 [distros.sh](scripts/build/distros.sh), and starts its tests. Once they are
-green it [merges itself](#updates-merge-themselves). A major that `HELD_BACK`
+green it [merges itself](#updates-merge-themselves). Ubuntu counts in LTS steps,
+because its `latest` moves with an LTS alone. A major that `HELD_BACK`
 in the same file names gets no pull request and waits for a person. Run
-`bash scripts/build/new-major.sh` to see the verdict without opening anything.
+`bash scripts/build/new-major.sh` to see the verdict without opening anything; it
+ends with 2 when Docker Hub says neither that a tag exists nor that it does not.
 
 [image.sh](scripts/build/image.sh) asks the registry for the digest behind each
 upstream tag once per run and builds on exactly that digest, which the log
@@ -87,7 +102,7 @@ make test  DISTRO=debian          # run the contract against the local build
 make test-unit                    # test the scripts themselves, no image needed
 make test-all                     # build and contract-test every distribution
 make check-all                    # the multi-platform build for every distribution
-OWNER=<ns> VERSION=1.2.3 make publish
+OWNER=<ns> make publish
 ```
 
 `make build` loads a single-platform image, because a manifest list cannot live
@@ -99,19 +114,23 @@ multi-platform build.
 Every test of an image runs the built image rather than reading a declaration,
 because a dependency script that still names a package proves nothing about an
 upstream that stopped shipping it. The tests in `tests/unit` run the scripts
-against stand-ins for `docker`, `git`, `makepkg`, `gh` and `curl`. They need
+against stand-ins for `docker`, `git`, `makepkg`, `gh`, `curl` and `python3`. They need
 `go`, `jq` and Python with its YAML reader (`python3-yaml`), but no image and no
 network.
 
 | Test | What it catches |
 | --- | --- |
-| [contract.sh](scripts/test/contract.sh) | a consumer's toolchain missing or broken: `git`, `curl`, `gpg`, `rsync`, a compiler, `python3` **with** a working `venv` and `pip`, and a trust store TLS actually succeeds through |
-| [manifest.sh](scripts/test/manifest.sh) | a published tag carrying fewer platforms than the distribution declares |
-| [unit/image.sh](tests/unit/image.sh) | a build on an upstream without a digest, or a release probe and a push on two different bases |
+| [contract.sh](scripts/test/contract.sh) | a consumer's toolchain missing or broken: `git`, `curl`, `gpg`, `rsync`, a compiler, `python3` **with** a working `venv` and `pip`, on Arch `yay`, a trust store TLS actually succeeds through, and a program that is left out on purpose but came back |
+| [manifest.sh](scripts/test/manifest.sh) | a published tag carrying fewer platforms than the distribution declares, or a release prefix such as `13` that points at another image than `latest` |
+| [unit/scripts/test_contract.py](tests/unit/scripts/test_contract.py) | a contract that lets an image pass although one of its tools is missing or does not run |
+| [unit/scripts/test_unchanged.py](tests/unit/scripts/test_unchanged.py) | a changed installation script that never reaches the published images, or a push without a change |
+| [unit/scripts/test_release.py](tests/unit/scripts/test_release.py) | a release that is read wrongly out of an image, so that its tags are wrong |
+| [unit/scripts/image.sh](tests/unit/scripts/image.sh) | a build on an upstream without a digest, or a release probe and a push on two different bases |
 | [unit/test_verdict.py](tests/unit/test_verdict.py) | an update that merges itself although one reason speaks against it |
 | [unit/test_workflows.py](tests/unit/test_workflows.py) | a run that publishes from another branch than `main`, a test of an update with rights or secrets, or a check that no update waits for |
+| [unit/test_quality.py](tests/unit/test_quality.py) | images published although Quality is red, an update that runs with the right to write findings, or a nightly run without a commit to compare with |
 | [unit/test_new_major.py](tests/unit/test_new_major.py) | a new major without its tests, or one that a person holds back |
-| [unit/aur-builder.sh](tests/unit/aur-builder.sh) | `yay` built with a vulnerable module, or its build tree left in the Arch image |
+| [unit/scripts/aur-builder.sh](tests/unit/scripts/aur-builder.sh) | `yay` built with a vulnerable module, or its build tree left in the Arch image |
 
 The contract runs per distribution **and** per platform in
 [call-test.yml](.github/workflows/call-test.yml), so an arm64 leg that builds
@@ -154,7 +173,9 @@ that pull request, or closes it when the cause lies elsewhere; it is opened only
 once. An update that was taken back never merges itself a second time.
 
 The tests of an update only read, so the findings of a scan come into the
-repository with the run on `main`.
+repository with the run on `main`. Quality needs the right to write findings and
+is therefore skipped for an update. It runs on `main` after the merge, and a red
+run there takes the update back.
 
 GitHub has to allow the two kinds of pull requests that the workflows open:
 *Settings*, *Actions*, *General*, *Allow GitHub Actions to create and approve pull
@@ -182,12 +203,13 @@ both.
 ## Publishing
 
 [.github/workflows/ci.yml](.github/workflows/ci.yml) is the single entry point.
-It runs the lint and the contract tests first, and **publishes only once both
-are green**: a published tag is what every consumer pulls, and an image that
-failed its contract would break them at build time rather than here.
+It runs the lint, the contract tests and
+[Quality](https://github.com/infinito-nexus/quality) first, and **publishes only
+once all three are green**: a published tag is what every consumer pulls, and an
+image that failed its contract would break them at build time rather than here.
 
-A pull request stops after lint and test, and so does a run that somebody starts
-on another branch than `main`. A push to `main` publishes `latest`
+A pull request stops after these three. A run that somebody starts on another
+branch than `main` stops after lint and test. A push to `main` publishes `latest`
 and the release tags, then asserts through
 [manifest.sh](scripts/test/manifest.sh) that `latest` carries every declared
 platform and every release prefix points at the same image.

@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Param $@: the packages that only the calling distribution adds
+set -euo pipefail
+
+apt-get update
+DEBIAN_FRONTEND=noninteractive apt-get dist-upgrade -y --no-install-recommends
+DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+  build-essential \
+  debhelper \
+  dpkg-dev \
+  git \
+  gnupg \
+  rsync \
+  bash \
+  curl \
+  ca-certificates \
+  python3 \
+  python3-venv \
+  python3-pip \
+  xz-utils \
+  "$@"
+
+apt-get clean
+rm -rf /var/lib/apt/lists/*

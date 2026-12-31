@@ -15,7 +15,8 @@
     "🧪 / 🧪 fedora linux/arm64": "success",
     "🧪 / 🧪 centos linux/amd64": "success",
     "🧪 / 🧪 centos linux/arm64": "success",
-    "🚀": "skipped"
+    "🚀": "skipped",
+    "💎 Quality": "skipped"
   },
   "security.yml": {
     "🔐 / 🔐 Scan arch": "success",
