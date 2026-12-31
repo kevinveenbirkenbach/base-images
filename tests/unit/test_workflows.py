@@ -27,6 +27,7 @@ from tests.utils.workflows import (
     condition_of,
     jobs,
     lacking,
+    legs,
     load,
     names,
     right_for,
@@ -143,21 +144,34 @@ class TestUpdatesAreTestedWithoutRights(unittest.TestCase):
                 with self.subTest(bot=bot, workflow=name, job=job.name):
                     self.assertNotIn(WRITES, job.rights.values())
 
-    def test_the_findings_are_written_wherever_a_job_has_the_right_to(self):
+    def split(self, event, ref, author):
+        """Returns: the names of the security jobs that only read, and the jobs that may write."""
+        found = [job for name, job in running(event, ref, author) if name == "security.yml"]
+        writing = [job for job in found if WRITES in job.rights.values()]
+        return sorted(job.name for job in found if job not in writing), writing
+
+    def test_the_jobs_that_write_the_findings_do_nothing_else(self):
         scans = sorted(name for name, result in EXPECTED["security.yml"].items() if result == "success")
-        for event, ref, author, expected in (
-            ("push", MAIN, None, True),
-            ("schedule", MAIN, None, True),
-            ("pull_request", "refs/pull/1/merge", "someone", True),
-            ("pull_request", "refs/pull/1/merge", "dependabot[bot]", False),
-        ):
-            found = [job for name, job in running(event, ref, author) if name == "security.yml"]
-            self.assertEqual(sorted(job.name for job in found), scans)
-            for job in found:
-                with self.subTest(event=event, author=author, job=job.name):
-                    [upload] = [step for step in job.steps if "upload-sarif@" in step.get("uses", "")]
-                    writes = evaluate(upload["if"], {"inputs": job.inputs}, {"always": lambda: True})
-                    self.assertEqual((writes, job.rights.get("security-events") == WRITES), (expected, expected))
+        for event, ref, author in (("push", MAIN, None), ("schedule", MAIN, None), ("pull_request", "refs/pull/1/merge", "someone")):
+            with self.subTest(event=event):
+                reading, writing = self.split(event, ref, author)
+                self.assertEqual((reading, len(writing)), (scans, len(scans)))
+                self.assertEqual([job.name for job in writing if does_more_than_report(job)], [])
+                self.assertEqual([job.name for job in writing if "upload-sarif@" not in job.steps[-1]["uses"]], [])
+
+    def test_a_bot_starts_the_scans_without_the_jobs_that_write(self):
+        scans = sorted(name for name, result in EXPECTED["security.yml"].items() if result == "success")
+        self.assertEqual(self.split("pull_request", "refs/pull/1/merge", "dependabot[bot]"), (scans, []))
+
+    def test_every_finding_a_scan_keeps_is_written(self):
+        kept = {
+            shown(step["with"]["name"], {"matrix": leg})
+            for job in load("call-security.yml")["jobs"].values()
+            for leg in legs(job)
+            for step in job["steps"]
+            if "upload-artifact@" in step.get("uses", "")
+        }
+        self.assertEqual({leg["findings"] for leg in legs(load("security.yml")["jobs"]["upload"])}, kept)
 
     def test_no_test_of_a_pull_request_gets_a_secret(self):
         for name, job in running("pull_request", "refs/pull/1/merge", "dependabot[bot]"):
@@ -207,7 +221,7 @@ class TestExpectedChecks(unittest.TestCase):
                         runs_too = "if" not in step or evaluate(
                             step["if"], {"inputs": job.inputs}, {"always": lambda: True}
                         )
-                        self.assertTrue(runs_too or "upload-sarif@" in step["uses"])
+                        self.assertTrue(runs_too)
         for name in names():
             with self.subTest(workflow=name):
                 self.assertNotIn("continue-on-error", str(load(name)))

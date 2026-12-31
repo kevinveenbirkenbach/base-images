@@ -179,8 +179,9 @@ def chosen(condition, context, ready):
     Returns:
         Whether the job runs.
     """
-    functions = {"success": lambda: ready, "always": lambda: True, "failure": lambda: False}
-    return bool(evaluate(condition, context, functions)) and (ready or "always()" in condition)
+    functions = {"success": lambda: ready, "always": lambda: True, "failure": lambda: False, "cancelled": lambda: False}
+    waits_for_success = not any(asked in condition for asked in ("always()", "cancelled()"))
+    return bool(evaluate(condition, context, functions)) and (ready or not waits_for_success)
 
 
 def before(caller):

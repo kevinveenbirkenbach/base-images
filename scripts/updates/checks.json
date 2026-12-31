@@ -24,6 +24,6 @@
     "🔐 / 🔐 Scan fedora": "success",
     "🔐 / 🔐 Scan centos": "success",
     "🔐 / 🛡️ Supply chain": "success",
-    "🔐": "skipped"
+    "⬆️ Findings": "skipped"
   }
 }
