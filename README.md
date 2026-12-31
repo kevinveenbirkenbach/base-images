@@ -64,6 +64,12 @@ with the workflow token does not start CI by itself: close and reopen it, and
 merge only once the contract tests are green. Run `bash scripts/build/new-major.sh`
 to see the verdict without opening anything.
 
+[image.sh](scripts/build/image.sh) asks the registry for the digest behind each
+upstream tag once per run and builds on exactly that digest, which the log
+names. The daily rebuild therefore still follows the tag, while the release
+probe and the pushed image can never stand on two different bases. The
+Dockerfile accepts no upstream without a digest.
+
 The Dockerfile selects the upstream by `TARGETARCH`, so one build command
 produces both legs. The set is declared in
 [scripts/build/distros.sh](scripts/build/distros.sh), and
@@ -78,6 +84,7 @@ against.
 make check DISTRO=debian          # build every declared platform, publish nothing
 make build DISTRO=debian          # build for this host and load it locally
 make test  DISTRO=debian          # run the contract against the local build
+make test-unit                    # test the scripts themselves, no image needed
 make test-all                     # build and contract-test every distribution
 make check-all                    # the multi-platform build for every distribution
 OWNER=<ns> VERSION=1.2.3 make publish
@@ -89,14 +96,17 @@ multi-platform build.
 
 ## Tests
 
-Every test runs the built image rather than reading a declaration, because a
-dependency script that still names a package proves nothing about an upstream
-that stopped shipping it.
+Every test of an image runs the built image rather than reading a declaration,
+because a dependency script that still names a package proves nothing about an
+upstream that stopped shipping it. The tests in `scripts/test/unit` run the scripts against stand-ins for
+`docker`, `git` and `makepkg`. They need `go` and `jq`, but no image.
 
 | Test | What it catches |
 | --- | --- |
 | [contract.sh](scripts/test/contract.sh) | a consumer's toolchain missing or broken: `git`, `curl`, `gpg`, `rsync`, a compiler, `python3` **with** a working `venv` and `pip`, and a trust store TLS actually succeeds through |
 | [manifest.sh](scripts/test/manifest.sh) | a published tag carrying fewer platforms than the distribution declares |
+| [unit/image.sh](scripts/test/unit/image.sh) | a build on an upstream without a digest, or a release probe and a push on two different bases |
+| [unit/aur-builder.sh](scripts/test/unit/aur-builder.sh) | `yay` built with a vulnerable module, or its build tree left in the Arch image |
 
 The contract runs per distribution **and** per platform in
 [call-test.yml](.github/workflows/call-test.yml), so an arm64 leg that builds
